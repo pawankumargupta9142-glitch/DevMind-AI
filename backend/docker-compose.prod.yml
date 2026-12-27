@@ -1,0 +1,42 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_NAME: ${APP_NAME:-DevMind AI API}
+      ENVIRONMENT: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the production PostgreSQL URL}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to a JSON list of HTTPS frontend origins}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY using a secret manager}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:?Set GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:?Set GITHUB_CLIENT_SECRET}
+      GITHUB_REDIRECT_URI: ${GITHUB_REDIRECT_URI:?Set the HTTPS GitHub OAuth callback URL}
+      GITHUB_FRONTEND_CALLBACK_URL: ${GITHUB_FRONTEND_CALLBACK_URL:?Set the HTTPS frontend callback URL}
+      GITHUB_TOKEN_ENCRYPTION_KEY: ${GITHUB_TOKEN_ENCRYPTION_KEY:?Set the stable Fernet key using a secret manager}
+      GITHUB_API_BASE_URL: ${GITHUB_API_BASE_URL:-https://api.github.com}
+      GITHUB_TIMEOUT_SECONDS: ${GITHUB_TIMEOUT_SECONDS:-15}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?Set the exact IPv4 address assigned to the trusted reverse proxy on REVERSE_PROXY_NETWORK}
+    expose:
+      - "8000"
+    networks:
+      - reverse_proxy
+      - private_database
+    command: ["python", "-m", "app.production_server"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  reverse_proxy:
+    external: true
+    name: ${REVERSE_PROXY_NETWORK:?Set REVERSE_PROXY_NETWORK to a private Docker network shared with the TLS reverse proxy}
+  private_database:
+    external: true
+    name: ${DATABASE_NETWORK:?Set DATABASE_NETWORK to a private network shared with the production PostgreSQL service}
