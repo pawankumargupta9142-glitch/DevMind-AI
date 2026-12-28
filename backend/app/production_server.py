@@ -1,36 +1,27 @@
 import os
-from ipaddress import IPv4Address, ip_address
 
 import uvicorn
 
 
-def trusted_proxy_ip(value: str | None = None) -> str:
-    configured_value = value if value is not None else os.environ.get("FORWARDED_ALLOW_IPS")
-    if configured_value is None or not configured_value.strip():
-        raise ValueError("FORWARDED_ALLOW_IPS must contain the trusted proxy IPv4 address")
-
+def server_port(value: str | None = None) -> int:
+    configured_value = value if value is not None else os.environ.get("PORT", "8000")
     try:
-        address = ip_address(configured_value.strip())
-    except ValueError:
-        raise ValueError(
-            "FORWARDED_ALLOW_IPS must be exactly one trusted proxy IPv4 address"
-        ) from None
+        port = int(configured_value)
+    except (TypeError, ValueError):
+        raise ValueError("PORT must be an integer between 1 and 65535") from None
 
-    if not isinstance(address, IPv4Address):
-        raise ValueError(
-            "FORWARDED_ALLOW_IPS must be exactly one trusted proxy IPv4 address"
-        )
-    return str(address)
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT must be an integer between 1 and 65535")
+    return port
 
 
 def main() -> None:
-    proxy_ip = trusted_proxy_ip()
+    port = server_port()
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",
-        port=8000,
-        proxy_headers=True,
-        forwarded_allow_ips=proxy_ip,
+        port=port,
+        proxy_headers=False,
     )
 
 

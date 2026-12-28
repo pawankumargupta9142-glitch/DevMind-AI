@@ -1,3 +1,4 @@
+
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -51,6 +52,25 @@ class Settings(BaseSettings):
     github_token_encryption_key: SecretStr | None = Field(default=None, repr=False)
     github_api_base_url: str = "https://api.github.com"
     github_timeout_seconds: float = Field(default=15, gt=0, le=120)
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+
+        try:
+            database_url = make_url(value)
+        except Exception:
+            return value
+
+        if database_url.drivername == "postgresql":
+            database_url = database_url.set(
+                drivername="postgresql+asyncpg"
+            )
+            return database_url.render_as_string(hide_password=False)
+
+        return value
 
     @field_validator("ai_provider", "ai_model", mode="before")
     @classmethod
@@ -141,12 +161,14 @@ class Settings(BaseSettings):
                 or not str(secret).strip()
             ):
                 raise ValueError("JWT_SECRET_KEY must contain at least 32 characters")
+
             if environment == "production":
                 database_url = values.get("database_url")
                 try:
                     database = make_url(database_url) if isinstance(database_url, str) else None
                 except Exception:
                     database = None
+
                 if (
                     database is None
                     or database.drivername != "postgresql+asyncpg"
@@ -164,6 +186,7 @@ class Settings(BaseSettings):
                 origins = values.get("cors_origins")
                 if not isinstance(origins, list) or not origins:
                     raise ValueError("CORS_ORIGINS must contain allowed HTTPS origins in production")
+
                 for origin in origins:
                     parsed_origin = urlparse(origin) if isinstance(origin, str) else None
                     if (
@@ -181,6 +204,7 @@ class Settings(BaseSettings):
                 github_client_id = values.get("github_client_id")
                 github_client_secret = values.get("github_client_secret")
                 github_key = values.get("github_token_encryption_key")
+
                 if (
                     not isinstance(github_client_id, str)
                     or not github_client_id.strip()
@@ -191,8 +215,10 @@ class Settings(BaseSettings):
                     raise ValueError(
                         "GitHub OAuth credentials and GITHUB_TOKEN_ENCRYPTION_KEY are required in production"
                     )
+
                 if isinstance(github_key, SecretStr):
                     github_key = github_key.get_secret_value()
+
                 try:
                     Fernet(str(github_key).encode("ascii"))
                 except (ValueError, UnicodeEncodeError, InvalidToken):
@@ -218,6 +244,7 @@ class Settings(BaseSettings):
                         raise ValueError(
                             f"{setting_name.upper()} must use HTTPS in production"
                         )
+
         return values
 
 
@@ -232,10 +259,12 @@ def get_database_url(
     test_mode: bool | None = None,
     test_database_url: str | None = None,
 ) -> str:
-    """Select the DB URL; set test variables before importing database/app modules."""
+    """Select the DB URL; set test variables before importing test modules."""
     settings = settings or get_settings()
+
     if test_mode is None:
         test_mode = _read_test_mode()
+
     if not test_mode:
         return settings.database_url
 
@@ -244,6 +273,7 @@ def get_database_url(
         if test_database_url is not None
         else os.environ.get("TEST_DATABASE_URL")
     )
+
     if not explicit_test_url or not explicit_test_url.strip():
         raise TestDatabaseConfigurationError(
             "DEVMIND_TEST_MODE requires an explicit TEST_DATABASE_URL"
@@ -261,8 +291,10 @@ def get_database_url(
         raise TestDatabaseConfigurationError(
             "TEST_DATABASE_URL must use the postgresql+asyncpg driver"
         )
+
     host = unquote(test_url.host or "")
     database = unquote(test_url.database or "")
+
     if (
         not host.strip()
         or any(character.isspace() for character in host)
@@ -271,27 +303,33 @@ def get_database_url(
         raise TestDatabaseConfigurationError(
             "TEST_DATABASE_URL must include a non-empty hostname and database name"
         )
+
     try:
-        collides_with_production = _database_identity(
-            test_url
-        ) == _database_identity(production_url)
+        collides_with_production = (
+            _database_identity(test_url) == _database_identity(production_url)
+        )
     except Exception:
         raise TestDatabaseConfigurationError(
             "Database URL configuration is invalid"
         ) from None
+
     if collides_with_production:
         raise TestDatabaseConfigurationError(
             "TEST_DATABASE_URL must not point to the configured DATABASE_URL database"
         )
+
     return explicit_test_url
 
 
 def _read_test_mode() -> bool:
     raw_value = os.environ.get("DEVMIND_TEST_MODE", "").strip().lower()
+
     if raw_value in {"", "0", "false", "no", "off"}:
         return False
+
     if raw_value in {"1", "true", "yes", "on"}:
         return True
+
     raise TestDatabaseConfigurationError(
         "DEVMIND_TEST_MODE must be a boolean value"
     )
@@ -299,10 +337,14 @@ def _read_test_mode() -> bool:
 
 def _database_identity(url: URL) -> tuple[str, str, int, str]:
     host = unquote(url.host or "").lower().rstrip(".")
+
     if host in {"localhost", "127.0.0.1", "::1"}:
         host = "local"
+
     database = unquote(url.database or "")
     port = url.port
+
     if port is None and url.get_backend_name() == "postgresql":
         port = 5432
+
     return url.get_backend_name(), host, port or 0, database
