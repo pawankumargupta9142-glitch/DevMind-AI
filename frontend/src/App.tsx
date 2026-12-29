@@ -10,20 +10,21 @@ import NotFoundPage from './pages/NotFoundPage'
 import RegisterPage from './pages/RegisterPage'
 import RepositoriesPage from './pages/RepositoriesPage'
 import SettingsPage from './pages/SettingsPage'
+import WorkspacePage from './pages/WorkspacePage'
 import GitHubOAuthCallbackPage from './pages/GitHubOAuthCallbackPage'
 
 function App() {
   const { pathname } = useLocation()
   usePageTitle(
     {
-      '/': 'DevMind AI — Your code, understood',
-      '/login': 'Sign in — DevMind AI',
-      '/register': 'Create account — DevMind AI',
-      '/dashboard': 'Overview — DevMind AI',
-      '/repositories': 'Repositories — DevMind AI',
-      '/settings': 'Settings — DevMind AI',
-      '/github/callback': 'GitHub connection — DevMind AI',
-    }[pathname] ?? 'Page not found — DevMind AI',
+      '/': 'DevMind AI - Your code, understood',
+      '/login': 'Sign in - DevMind AI',
+      '/register': 'Create account - DevMind AI',
+      '/dashboard': 'Overview - DevMind AI',
+      '/repositories': 'Repositories - DevMind AI',
+      '/settings': 'Settings - DevMind AI',
+      '/github/callback': 'GitHub connection - DevMind AI',
+    }[pathname] ?? 'Page not found - DevMind AI',
   )
 
   return (
@@ -40,6 +41,7 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/repositories" element={<RepositoriesPage />} />
+          <Route path="/workspace/:repositoryId" element={<WorkspacePage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

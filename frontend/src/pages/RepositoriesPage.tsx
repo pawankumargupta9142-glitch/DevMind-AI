@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -234,7 +235,7 @@ export default function RepositoriesPage() {
               type="button"
             >
               <Unplug aria-hidden="true" size={14} />
-              {isDisconnecting ? 'Disconnecting…' : 'Disconnect GitHub'}
+              {isDisconnecting ? 'Disconnecting...' : 'Disconnect GitHub'}
             </button>
           ) : (
             <button
@@ -244,7 +245,7 @@ export default function RepositoriesPage() {
               type="button"
             >
               <Plus aria-hidden="true" size={14} />
-              {popupFlow === 'connecting' ? 'Preparing GitHub…' : 'Connect GitHub'}
+              {popupFlow === 'connecting' ? 'Preparing GitHub...' : 'Connect GitHub'}
             </button>
           )
         }
@@ -278,7 +279,7 @@ export default function RepositoriesPage() {
       )}
       {popupFlow === 'redeeming' && (
         <p className="github-flow-status" role="status">
-          Verifying the one-time GitHub handoff and refreshing repositories…
+          Verifying the one-time GitHub handoff and refreshing repositories...
         </p>
       )}
       <section aria-label="Repository list" className="panel" style={{ marginTop: 20 }}>
@@ -327,13 +328,13 @@ export default function RepositoriesPage() {
                   {repository.is_private ? <LockKeyhole size={15} /> : <GitBranch size={15} />}
                 </div>
                 <div className="repository-details">
-                  <a href={repository.html_url} rel="noreferrer" target="_blank">
+                  <Link to={`/workspace/${repository.id}`}>
                     {repository.full_name}
                     <ArrowUpRight aria-hidden="true" size={13} />
-                  </a>
+                  </Link>
                   <p>{repository.description || 'No description provided.'}</p>
                 </div>
-                <span className="repository-language">{repository.language || '—'}</span>
+                <span className="repository-language">{repository.language || '-'}</span>
               </article>
             ))}
           </div>

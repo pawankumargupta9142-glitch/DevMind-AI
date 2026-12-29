@@ -1,4 +1,4 @@
-import { getApiBaseUrl } from '../lib/env'
+﻿import { getApiBaseUrl } from '../lib/env'
 import type {
   AccessTokenResponse,
   ApiConfiguration,
@@ -11,6 +11,13 @@ import type {
   GitHubDisconnectResponse,
   GitHubOAuthExchangeResponse,
   GitHubRepository,
+  RepositoryTreeResponse,
+  RepositoryFileResponse,
+  RepositoryAnalysisResponse,
+  AnalysisFinding,
+  CodeFixRequest,
+  CodeDiffPreviewResponse,
+  CodeFixApprovalResponse,
 } from '../types'
 
 export const apiConfiguration: ApiConfiguration = {
@@ -259,4 +266,180 @@ export function disconnectGitHub(
     method: 'DELETE',
     accessToken,
   }, isGitHubDisconnectResponse)
+}
+
+
+
+function isRepositoryFileEntry(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.path === 'string' &&
+    typeof value.size === 'number'
+}
+
+function isRepositoryTreeResponse(value: unknown): value is RepositoryTreeResponse {
+  return isRecord(value) &&
+    typeof value.repository_id === 'string' &&
+    Array.isArray(value.files) &&
+    value.files.every(isRepositoryFileEntry)
+}
+
+function isRepositoryFileResponse(value: unknown): value is RepositoryFileResponse {
+  return isRecord(value) &&
+    typeof value.repository_id === 'string' &&
+    typeof value.path === 'string' &&
+    typeof value.content === 'string'
+}
+
+function isAnalysisFinding(value: unknown): value is AnalysisFinding {
+  return isRecord(value) &&
+    typeof value.title === 'string' &&
+    ['critical', 'high', 'medium', 'low', 'info'].includes(String(value.severity)) &&
+    typeof value.description === 'string' &&
+    (typeof value.file_path === 'string' || value.file_path === null) &&
+    (typeof value.line_number === 'number' || value.line_number === null) &&
+    (typeof value.evidence === 'string' || value.evidence === null) &&
+    typeof value.recommendation === 'string' &&
+    typeof value.confidence === 'number'
+}
+
+function isRepositoryAnalysisResponse(value: unknown): value is RepositoryAnalysisResponse {
+  if (!isRecord(value)) return false
+  const findingLists = [
+    value.bugs,
+    value.security_issues,
+    value.performance_issues,
+    value.code_quality,
+  ]
+  return typeof value.repository_id === 'string' &&
+    typeof value.project_summary === 'string' &&
+    Array.isArray(value.technologies) &&
+    value.technologies.every((item) => typeof item === 'string') &&
+    findingLists.every((items) => Array.isArray(items) && items.every(isAnalysisFinding)) &&
+    Array.isArray(value.recommendations) &&
+    value.recommendations.every((item) =>
+      isRecord(item) &&
+      typeof item.title === 'string' &&
+      ['high', 'medium', 'low'].includes(String(item.priority)) &&
+      typeof item.description === 'string'
+    ) &&
+    typeof value.overall_score === 'number' &&
+    typeof value.files_analyzed === 'number' &&
+    typeof value.files_omitted === 'number' &&
+    Array.isArray(value.omitted_files) &&
+    value.omitted_files.every((item) => typeof item === 'string')
+}
+
+function isCodeDiffPreviewResponse(value: unknown): value is CodeDiffPreviewResponse {
+  return isRecord(value) &&
+    typeof value.preview_id === 'string' &&
+    typeof value.repository_id === 'string' &&
+    typeof value.branch === 'string' &&
+    typeof value.file_path === 'string' &&
+    typeof value.related_finding_title === 'string' &&
+    typeof value.original_code === 'string' &&
+    typeof value.suggested_code === 'string' &&
+    typeof value.explanation === 'string' &&
+    typeof value.diff === 'string' &&
+    Array.isArray(value.added_lines) &&
+    Array.isArray(value.removed_lines) &&
+    Array.isArray(value.related_files) &&
+    Array.isArray(value.omitted_related_files) &&
+    Array.isArray(value.context_warnings) &&
+    value.status === 'pending' &&
+    typeof value.created_at === 'string' &&
+    typeof value.expires_at === 'string'
+}
+
+function isCodeFixApprovalResponse(value: unknown): value is CodeFixApprovalResponse {
+  return isRecord(value) &&
+    typeof value.preview_id === 'string' &&
+    typeof value.repository_id === 'string' &&
+    typeof value.file_path === 'string' &&
+    value.status === 'approved' &&
+    typeof value.commit_sha === 'string' &&
+    typeof value.branch === 'string'
+}
+
+export function getRepository(
+  accessToken: string,
+  repositoryId: string,
+): Promise<GitHubRepository> {
+  return requestJson(`/api/v1/repositories/${encodeURIComponent(repositoryId)}`, {
+    method: 'GET',
+    accessToken,
+  }, isGitHubRepository)
+}
+
+export function getRepositoryTree(
+  accessToken: string,
+  repositoryId: string,
+): Promise<RepositoryTreeResponse> {
+  return requestJson(`/api/v1/repositories/${encodeURIComponent(repositoryId)}/tree`, {
+    method: 'GET',
+    accessToken,
+  }, isRepositoryTreeResponse)
+}
+
+export function getRepositoryReadme(
+  accessToken: string,
+  repositoryId: string,
+): Promise<RepositoryFileResponse> {
+  return requestJson(`/api/v1/repositories/${encodeURIComponent(repositoryId)}/readme`, {
+    method: 'GET',
+    accessToken,
+  }, isRepositoryFileResponse)
+}
+
+export function getRepositoryFile(
+  accessToken: string,
+  repositoryId: string,
+  filePath: string,
+): Promise<RepositoryFileResponse> {
+  const query = new URLSearchParams({ path: filePath })
+  return requestJson(
+    `/api/v1/repositories/${encodeURIComponent(repositoryId)}/files/content?${query.toString()}`,
+    { method: 'GET', accessToken },
+    isRepositoryFileResponse,
+  )
+}
+
+export function analyzeRepository(
+  accessToken: string,
+  repositoryId: string,
+  maxFiles = 25,
+): Promise<RepositoryAnalysisResponse> {
+  return requestJson(`/api/v1/repositories/${encodeURIComponent(repositoryId)}/analyze`, {
+    method: 'POST',
+    body: { max_files: maxFiles },
+    accessToken,
+  }, isRepositoryAnalysisResponse)
+}
+
+export function createCodeFixPreview(
+  accessToken: string,
+  repositoryId: string,
+  payload: CodeFixRequest,
+): Promise<CodeDiffPreviewResponse> {
+  return requestJson(
+    `/api/v1/repositories/${encodeURIComponent(repositoryId)}/fix-code/preview`,
+    { method: 'POST', body: payload, accessToken },
+    isCodeDiffPreviewResponse,
+  )
+}
+
+export function approveCodeFixPreview(
+  accessToken: string,
+  repositoryId: string,
+  previewId: string,
+  commitMessage: string,
+): Promise<CodeFixApprovalResponse> {
+  return requestJson(
+    `/api/v1/repositories/${encodeURIComponent(repositoryId)}/fix-code/previews/${encodeURIComponent(previewId)}/approve`,
+    {
+      method: 'POST',
+      body: { commit_message: commitMessage },
+      accessToken,
+    },
+    isCodeFixApprovalResponse,
+  )
 }

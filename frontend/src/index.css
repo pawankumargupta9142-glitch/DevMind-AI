@@ -1476,3 +1476,88 @@ input:focus-visible {
     padding: 30px 20px;
   }
 }
+
+/* DevMind Repository Workspace */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.workspace-file-list,
+.workspace-code,
+.workspace-diff {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.workspace-file-list {
+  padding: 12px;
+  max-height: 620px;
+  overflow-y: auto;
+}
+
+.workspace-file {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #cbd2e3;
+  text-align: left;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.workspace-file:hover,
+.workspace-file.active {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--violet-bright);
+}
+
+.workspace-code,
+.workspace-diff {
+  padding: 16px;
+}
+
+.workspace-code pre,
+.workspace-diff pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #090d16;
+  color: #d6dcef;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+.workspace-code pre {
+  max-height: 620px;
+}
+
+.workspace-diff pre {
+  max-height: 420px;
+}
+
+@media (max-width: 760px) {
+  .workspace-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-file-list {
+    max-height: 240px;
+  }
+}
